@@ -2,10 +2,12 @@
 
 import React, { useState } from 'react';
 import { SITE_CONFIG } from '@/data/site-config';
-import { Send, CheckCircle2, MessageSquare, Phone, Mail, MapPin } from 'lucide-react';
+import { Send, CheckCircle2, MessageSquare, Phone, Mail, MapPin, Loader2, AlertCircle } from 'lucide-react';
 
 export default function EnquirySection() {
   const [submitted, setSubmitted] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -14,12 +16,41 @@ export default function EnquirySection() {
     category: 'sofa-fabric',
     service: 'white-label',
     message: '',
+    botcheck: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Simulate instantaneous B2B lead capture
-    setSubmitted(true);
+    setIsSubmitting(true);
+    setErrorMessage('');
+
+    try {
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({
+          access_key: SITE_CONFIG.web3FormsKey,
+          subject: `New B2B Inquiry: ${formData.company || formData.name} (${formData.category})`,
+          from_name: 'Emm Emm Velvet Website',
+          replyto: formData.email,
+          ...formData,
+        }),
+      });
+
+      const result = await response.json();
+      if (result.success) {
+        setSubmitted(true);
+      } else {
+        setErrorMessage(result.message || 'Unable to submit your inquiry. Please try again or reach out on WhatsApp.');
+      }
+    } catch {
+      setErrorMessage('Network connection issue. Please try again or contact our trade desk on WhatsApp.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -86,20 +117,85 @@ export default function EnquirySection() {
                 <div className="w-16 h-16 rounded-full bg-[#1A2E22] border border-[#C29B38] flex items-center justify-center mx-auto text-[#C29B38]">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
-                <h3 className="font-serif text-3xl text-[#FBF9F5]">Inquiry Received</h3>
+                <h3 className="font-serif text-3xl text-[#FBF9F5]">Inquiry Dispatched</h3>
                 <p className="text-sm text-[#9E988D] max-w-md mx-auto leading-relaxed">
-                  Thank you, <strong>{formData.name}</strong>. Our contract textile division has received your swatch and specification request for <strong>{formData.company || 'your brand'}</strong>. We will respond within 24 business hours.
+                  Thank you, <strong>{formData.name}</strong>. Our contract textile division at Panipat has received your specification request for <strong>{formData.company || 'your brand'}</strong>. We will review your brief and respond within 24 business hours.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => setSubmitted(false)}
-                  className="mt-4 text-xs uppercase tracking-widest text-[#C29B38] hover:underline font-mono"
-                >
-                  ← Submit Another Inquiry
-                </button>
+
+                <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <a
+                    href={`https://wa.me/918221903070?text=${encodeURIComponent(
+                      `Hello Emm Emm Velvet, I just submitted an inquiry on your website for ${formData.company || formData.name} regarding ${formData.category}.`
+                    )}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-2 bg-[#17241C] border border-[#2D4536] hover:border-[#C29B38] text-[#DFCA9B] hover:text-[#FBF9F5] text-xs uppercase tracking-widest font-mono px-4 py-2.5 rounded-xs transition-colors"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 text-[#C29B38]" />
+                    <span>Follow-Up on WhatsApp</span>
+                  </a>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSubmitted(false);
+                      setFormData({
+                        name: '',
+                        company: '',
+                        email: '',
+                        phone: '',
+                        category: 'sofa-fabric',
+                        service: 'white-label',
+                        message: '',
+                        botcheck: '',
+                      });
+                    }}
+                    className="text-xs uppercase tracking-widest text-[#C29B38] hover:underline font-mono px-4 py-2.5"
+                  >
+                    ← Submit Another
+                  </button>
+                </div>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
+                {/* Honeypot anti-spam field */}
+                <input
+                  type="checkbox"
+                  name="botcheck"
+                  tabIndex={-1}
+                  autoComplete="off"
+                  className="hidden"
+                  style={{ display: 'none' }}
+                  onChange={(e) => setFormData({ ...formData, botcheck: e.target.checked ? 'true' : '' })}
+                />
+
+                {errorMessage && (
+                  <div className="bg-[#2A1414] border border-[#682424] text-[#FCA5A5] p-3.5 rounded-xs text-xs flex items-start gap-2.5">
+                    <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-[#F87171]" />
+                    <div className="flex-1">
+                      <p>{errorMessage}</p>
+                      <p className="mt-1 text-[11px] text-[#FCA5A5]/80">
+                        You can also contact our Panipat desk directly via{' '}
+                        <a
+                          href={SITE_CONFIG.contact.whatsappLink}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline text-white font-medium"
+                        >
+                          WhatsApp
+                        </a>{' '}
+                        or{' '}
+                        <a
+                          href={`mailto:${SITE_CONFIG.contact.primaryEmail}`}
+                          className="underline text-white font-medium"
+                        >
+                          Email
+                        </a>.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
                     <label className="block text-xs uppercase tracking-wider text-[#A6A095] font-mono mb-2">
@@ -110,8 +206,9 @@ export default function EnquirySection() {
                       required
                       placeholder="e.g. Alexander Wright"
                       value={formData.name}
+                      disabled={isSubmitting}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none placeholder-[#5A574F]"
+                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none placeholder-[#5A574F] disabled:opacity-50"
                     />
                   </div>
 
@@ -124,8 +221,9 @@ export default function EnquirySection() {
                       required
                       placeholder="e.g. Studio Nordic / Casa Design"
                       value={formData.company}
+                      disabled={isSubmitting}
                       onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none placeholder-[#5A574F]"
+                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none placeholder-[#5A574F] disabled:opacity-50"
                     />
                   </div>
                 </div>
@@ -140,8 +238,9 @@ export default function EnquirySection() {
                       required
                       placeholder="alexander@brand.com"
                       value={formData.email}
+                      disabled={isSubmitting}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none placeholder-[#5A574F]"
+                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none placeholder-[#5A574F] disabled:opacity-50"
                     />
                   </div>
 
@@ -151,10 +250,11 @@ export default function EnquirySection() {
                     </label>
                     <input
                       type="tel"
-                      placeholder="+1 (555) 019-2834"
+                      placeholder="+91 98765 43210"
                       value={formData.phone}
+                      disabled={isSubmitting}
                       onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none placeholder-[#5A574F]"
+                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none placeholder-[#5A574F] disabled:opacity-50"
                     />
                   </div>
                 </div>
@@ -166,8 +266,9 @@ export default function EnquirySection() {
                     </label>
                     <select
                       value={formData.category}
+                      disabled={isSubmitting}
                       onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none"
+                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none disabled:opacity-50"
                     >
                       <option value="sofa-fabric">Sofa Fabric (Chenille, Holland, Mosha)</option>
                       <option value="sofa-cover">Sofa Cover (Quilted, Embroidery, Fur, Chenille, Printed)</option>
@@ -183,8 +284,9 @@ export default function EnquirySection() {
                     </label>
                     <select
                       value={formData.service}
+                      disabled={isSubmitting}
                       onChange={(e) => setFormData({ ...formData, service: e.target.value })}
-                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none"
+                      className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none disabled:opacity-50"
                     >
                       <option value="white-label">White-Label / Private Label OEM</option>
                       <option value="roll-goods">Woven Roll Goods Supply</option>
@@ -200,19 +302,31 @@ export default function EnquirySection() {
                   </label>
                   <textarea
                     rows={4}
+                    required
                     placeholder="Provide details on target fabrics, dimensions, order quantities, or private label requirements..."
                     value={formData.message}
+                    disabled={isSubmitting}
                     onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                    className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none placeholder-[#5A574F]"
+                    className="w-full bg-[#0E100E] border border-[#2E362F] focus:border-[#C29B38] text-[#FBF9F5] text-sm px-4 py-3 rounded-xs focus:outline-none placeholder-[#5A574F] disabled:opacity-50"
                   ></textarea>
                 </div>
 
                 <button
                   type="submit"
-                  className="w-full bg-[#C29B38] text-[#0E100E] hover:bg-[#DFCA9B] font-semibold text-xs uppercase tracking-[0.18em] py-3.5 rounded-xs transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  disabled={isSubmitting}
+                  className="w-full bg-[#C29B38] text-[#0E100E] hover:bg-[#DFCA9B] font-semibold text-xs uppercase tracking-[0.18em] py-3.5 rounded-xs transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  <span>Submit Inquiry</span>
-                  <Send className="w-4 h-4" />
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin text-[#0E100E]" />
+                      <span>Transmitting Inquiry...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Submit Inquiry</span>
+                      <Send className="w-4 h-4" />
+                    </>
+                  )}
                 </button>
 
                 <p className="text-[11px] text-[#706B62] text-center">

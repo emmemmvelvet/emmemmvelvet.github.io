@@ -12,6 +12,7 @@ export const SITE_CONFIG = {
   established: 1995,
   googleAnalyticsId: "G-6XW3857JM7",
   googleSiteVerification: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || "",
+  web3FormsKey: process.env.NEXT_PUBLIC_WEB3FORMS_KEY || "1b3e9a5f-6369-4d27-bff2-4db40616522d",
   location: "Sanoli Road, Panipat, Haryana - 132103, India",
   address: {
     street: "Sanoli Road",
