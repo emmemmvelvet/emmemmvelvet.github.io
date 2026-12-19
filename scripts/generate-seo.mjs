@@ -18,12 +18,12 @@ if (fs.existsSync(blogsFile)) {
   const postBlocks = content.split(/\{\s*slug:\s*["']/g).slice(1);
   for (const block of postBlocks) {
     const slugMatch = block.match(/^([^"']+)/);
-    const dateMatch = block.match(/date:\s*["']([^"']+)["']/);
+    const dateMatch = block.match(/updatedDate:\s*["']([^"']+)["']/) || block.match(/date:\s*["']([^"']+)["']/);
     if (slugMatch) {
       const slug = slugMatch[1];
       let isoDate = '2026-10-01';
       if (dateMatch) {
-        const parsed = new Date(dateMatch[1]);
+        const parsed = new Date(`${dateMatch[1]} UTC`);
         if (!isNaN(parsed.getTime())) {
           isoDate = parsed.toISOString().split('T')[0];
         }

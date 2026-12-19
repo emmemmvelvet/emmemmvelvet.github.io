@@ -2,15 +2,13 @@ import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { BLOGS_DATA, BlogPost } from '@/data/blogs';
+import { BLOGS_DATA, getBlogIsoDate } from '@/data/blogs';
+import { SITE_CONFIG } from '@/data/site-config';
 import {
   Clock,
-  Calendar,
   User,
   ArrowUpRight,
-  Share2,
   CheckCircle2,
-  Bookmark,
   Sparkles,
 } from 'lucide-react';
 
@@ -35,8 +33,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 
   return {
-    title: `${post.title} | Emm Emm Velvet Journal`,
-    description: post.excerpt,
+    title: { absolute: post.seoTitle },
+    description: post.seoDescription,
     keywords: post.tags,
     alternates: {
       canonical: `/blog/${post.slug}`,
@@ -45,14 +43,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title: post.seoTitle,
       description: post.seoDescription,
       type: 'article',
-      publishedTime: post.date,
+      url: `/blog/${post.slug}/`,
+      publishedTime: getBlogIsoDate(post.date),
+      modifiedTime: getBlogIsoDate(post.updatedDate),
       authors: [post.author.name],
       images: [
         {
           url: post.image,
           width: 1200,
           height: 630,
-          alt: post.title,
+          alt: post.imageAlt ?? post.title,
         },
       ],
     },
@@ -73,8 +73,12 @@ export default async function BlogPostPage({ params }: Props) {
     notFound();
   }
 
-  // Related posts from same or adjacent categories
-  const relatedPosts = BLOGS_DATA.filter((p) => p.slug !== post.slug).slice(0, 3);
+  const relevance = (candidate: (typeof BLOGS_DATA)[number]) =>
+    (candidate.category === post.category ? 3 : 0) +
+    candidate.tags.filter((tag) => post.tags.includes(tag)).length;
+  const relatedPosts = BLOGS_DATA.filter((p) => p.slug !== post.slug)
+    .sort((a, b) => relevance(b) - relevance(a))
+    .slice(0, 3);
 
   // Schema.org BlogPosting JSON-LD
   const blogSchema = {
@@ -82,22 +86,18 @@ export default async function BlogPostPage({ params }: Props) {
     '@type': 'BlogPosting',
     headline: post.title,
     description: post.excerpt,
-    image: post.image,
-    datePublished: post.date,
-    dateModified: post.date,
+    image: new URL(post.image, SITE_CONFIG.siteUrl).href,
+    datePublished: getBlogIsoDate(post.date),
+    dateModified: getBlogIsoDate(post.updatedDate),
     keywords: post.tags.join(', '),
     author: {
-      '@type': 'Person',
+      '@type': 'Organization',
       name: post.author.name,
-      jobTitle: post.author.role,
+      url: SITE_CONFIG.siteUrl,
     },
     publisher: {
       '@type': 'Organization',
       name: 'Emm Emm Velvet',
-      logo: {
-        '@type': 'ImageObject',
-        url: 'https://emmemmvelvet.com/images/emmemm-logo.png',
-      },
     },
     mainEntityOfPage: {
       '@type': 'WebPage',
@@ -140,11 +140,11 @@ export default async function BlogPostPage({ params }: Props) {
     <article className="bg-[#FBF9F5] text-[#141715] pt-10 pb-24">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(blogSchema).replace(/</g, '\\u003c') }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c') }}
       />
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -172,7 +172,10 @@ export default async function BlogPostPage({ params }: Props) {
               {post.category}
             </span>
             <span>·</span>
-            <span>{post.date}</span>
+            <span>Published <time dateTime={getBlogIsoDate(post.date)}>{post.date}</time></span>
+            {post.updatedDate !== post.date && (
+              <span>Updated <time dateTime={getBlogIsoDate(post.updatedDate)}>{post.updatedDate}</time></span>
+            )}
             <span>·</span>
             <span className="flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
@@ -196,19 +199,24 @@ export default async function BlogPostPage({ params }: Props) {
         </div>
 
         {/* Hero Imagery */}
-        <div className="my-10 relative aspect-[16/9] rounded-xs overflow-hidden shadow-lg bg-[#EDE7DA]">
-          <img
-            src={post.image}
-            alt={post.title}
-            className="w-full h-full object-cover"
-          />
-        </div>
+        <figure className="my-10">
+          <div className="aspect-[16/9] rounded-xs overflow-hidden shadow-lg bg-[#EDE7DA]">
+            <img
+              src={post.image}
+              alt={post.imageAlt ?? post.title}
+              className="w-full h-full object-cover"
+            />
+          </div>
+          {post.imageCaption && (
+            <figcaption className="mt-3 text-sm leading-relaxed text-[#59564F]">{post.imageCaption}</figcaption>
+          )}
+        </figure>
 
         {/* Editorial Body Content */}
         <div className="prose prose-lg max-w-none text-[#20211F]">
           {/* Lead Text */}
           <p className="font-serif text-xl sm:text-2xl text-[#141715] font-light leading-relaxed border-l-2 border-[#C29B38] pl-5 my-8 italic">
-            "{post.content.lead}"
+            {post.content.lead}
           </p>
 
           {/* Formatted Sections */}
@@ -218,9 +226,11 @@ export default async function BlogPostPage({ params }: Props) {
                 <h2 className="font-serif text-2xl sm:text-3xl text-[#141715] font-normal">
                   {section.heading}
                 </h2>
-                <p className="text-base sm:text-lg text-[#4A4740] leading-relaxed">
-                  {section.body}
-                </p>
+                {section.body.split('\n\n').map((paragraph, paragraphIndex) => (
+                  <p key={paragraphIndex} className="text-base sm:text-lg text-[#4A4740] leading-relaxed">
+                    {paragraph}
+                  </p>
+                ))}
               </div>
             ))}
           </div>
@@ -229,7 +239,7 @@ export default async function BlogPostPage({ params }: Props) {
           <div className="my-12 p-8 bg-[#F4EFE6] border-l-4 border-[#C29B38] rounded-xs">
             <h3 className="font-serif text-xl text-[#141715] font-semibold mb-4 flex items-center gap-2">
               <Sparkles className="w-4 h-4 text-[#C29B38]" />
-              <span>Key Specifier & Weaving Takeaways</span>
+              <span>Key Takeaways</span>
             </h3>
             <ul className="space-y-2.5 text-sm sm:text-base text-[#4A4740] list-none p-0">
               {post.content.takeaways.map((takeaway, idx) => (
@@ -240,6 +250,21 @@ export default async function BlogPostPage({ params }: Props) {
               ))}
             </ul>
           </div>
+
+          {post.sources && (
+            <section aria-label="Sources and further reading" className="mb-10">
+              <h2 className="font-serif text-2xl text-[#141715] mb-4">Sources and further reading</h2>
+              <ul className="space-y-3 text-sm text-[#59564F]">
+                {post.sources.map((source) => (
+                  <li key={source.url}>
+                    <a href={source.url} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4 hover:text-[#9A7420] break-words">
+                      {source.title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {/* Tags */}
           <div className="pt-8 border-t border-[#E5DFD4] flex flex-wrap items-center gap-2">
@@ -259,17 +284,17 @@ export default async function BlogPostPage({ params }: Props) {
         <div className="mt-14 p-8 sm:p-10 bg-[#121513] text-[#FBF9F5] rounded-xs border border-[#262D26] flex flex-col sm:flex-row items-center justify-between gap-6">
           <div>
             <h4 className="font-serif text-2xl text-[#FBF9F5]">
-              Request memo swatches for this textile category
+              Discuss your fabric or manufacturing brief
             </h4>
             <p className="text-xs sm:text-sm text-[#9E988D] mt-1 max-w-lg">
-              Our Panipat facility provides rapid strike-offs and swatches for private-label and contract specifiers.
+              Share your product, dimensions and quantities to discuss suitable samples and next steps with our Panipat team.
             </p>
           </div>
           <Link
             href={`/contact?topic=${encodeURIComponent(post.title)}`}
             className="bg-[#C29B38] text-[#0E100E] hover:bg-[#DFCA9B] font-semibold text-xs uppercase tracking-widest px-6 py-3.5 rounded-xs transition-colors shrink-0"
           >
-            Request Swatches
+            Discuss Your Project
           </Link>
         </div>
 

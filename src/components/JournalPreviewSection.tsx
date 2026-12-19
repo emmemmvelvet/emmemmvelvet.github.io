@@ -19,7 +19,7 @@ export default function JournalPreviewSection() {
               Textile & Design Perspectives
             </h2>
             <p className="mt-3 text-sm sm:text-base text-[#59564F] max-w-xl">
-              Insights on yarn construction, upholstery performance, and contemporary furnishings.
+              Practical advice on fabric selection, sofa-cover sizing and private-label sourcing.
             </p>
           </div>
 
@@ -27,7 +27,7 @@ export default function JournalPreviewSection() {
             href="/blog"
             className="inline-flex items-center gap-2 text-xs uppercase tracking-widest font-semibold text-[#141715] hover:text-[#C29B38] border-b-2 border-[#C29B38] pb-1 transition-colors self-start md:self-auto"
           >
-            <span>View All 12 Editorial Articles</span>
+            <span>View All {BLOGS_DATA.length} Articles</span>
             <ArrowUpRight className="w-4 h-4" />
           </Link>
         </div>
@@ -42,7 +42,7 @@ export default function JournalPreviewSection() {
                 <div className="relative aspect-[16/10] overflow-hidden bg-[#E2DCCF]">
                   <img
                     src={article.image}
-                    alt={article.title}
+                    alt={article.imageAlt ?? article.title}
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
                     loading="lazy"
                   />

@@ -2,30 +2,33 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { BLOGS_DATA, BlogPost } from '@/data/blogs';
-import { ArrowUpRight, Search, Clock, BookOpen, Tag } from 'lucide-react';
+import type { BlogPost } from '@/data/blogs';
+import { ArrowUpRight, Search, Clock } from 'lucide-react';
 
-export default function BlogClientView() {
+type JournalCard = Pick<BlogPost, 'slug' | 'title' | 'excerpt' | 'author' | 'category' | 'tags' | 'image' | 'imageAlt' | 'date' | 'readTime'>;
+
+export default function BlogClientView({ posts }: { posts: JournalCard[] }) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const normalizedQuery = searchQuery.trim().toLowerCase();
 
   // Extract unique categories
-  const categories = ['all', ...Array.from(new Set(BLOGS_DATA.map((b) => b.category)))];
+  const categories = ['all', ...Array.from(new Set(posts.map((b) => b.category)))];
 
   // Filtered blogs
-  const filteredBlogs = BLOGS_DATA.filter((post) => {
+  const filteredBlogs = posts.filter((post) => {
     const matchesCategory =
       selectedCategory === 'all' || post.category === selectedCategory;
     const matchesSearch =
-      searchQuery.trim() === '' ||
-      post.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.excerpt.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      post.tags.some((t) => t.toLowerCase().includes(searchQuery.toLowerCase()));
+      normalizedQuery === '' ||
+      post.title.toLowerCase().includes(normalizedQuery) ||
+      post.excerpt.toLowerCase().includes(normalizedQuery) ||
+      post.tags.some((t) => t.toLowerCase().includes(normalizedQuery));
 
     return matchesCategory && matchesSearch;
   });
 
-  const featuredPost = BLOGS_DATA[0];
+  const featuredPost = posts[0];
 
   return (
     <div className="bg-[#FBF9F5] min-h-screen text-[#141715] pt-12 pb-24">
@@ -39,7 +42,7 @@ export default function BlogClientView() {
             Textile & Interior Journal
           </h1>
           <p className="mt-4 text-base text-[#59564F] leading-relaxed">
-            Perspectives on fabrics, tactile weaves, and contemporary interior design from our Panipat studio.
+            Practical guides to choosing fabrics, checking samples and sourcing home furnishings from Panipat.
           </p>
         </div>
 
@@ -54,14 +57,14 @@ export default function BlogClientView() {
               <div className="lg:col-span-7 relative aspect-[16/10] lg:aspect-auto lg:h-[460px] overflow-hidden bg-[#EDE7DA]">
                 <img
                   src={featuredPost.image}
-                  alt={featuredPost.title}
+                  alt={featuredPost.imageAlt ?? featuredPost.title}
                   className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700 ease-out"
                 />
               </div>
 
               <div className="lg:col-span-5 p-8 lg:p-10 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center gap-3 text-xs text-[#7A756D] font-mono mb-3">
+                  <div className="flex flex-wrap items-center gap-3 text-xs text-[#7A756D] font-mono mb-3">
                     <span className="text-[#C29B38] font-semibold">{featuredPost.category}</span>
                     <span>·</span>
                     <span>{featuredPost.date}</span>
@@ -92,7 +95,7 @@ export default function BlogClientView() {
                     href={`/blog/${featuredPost.slug}`}
                     className="inline-flex items-center gap-2 bg-[#141715] text-[#FBF9F5] hover:bg-[#C29B38] hover:text-[#0E100E] text-xs uppercase tracking-widest font-semibold px-6 py-3.5 rounded-xs transition-colors"
                   >
-                    <span>Read Complete Editorial</span>
+                    <span>Read the Guide</span>
                     <ArrowUpRight className="w-4 h-4" />
                   </Link>
                 </div>
@@ -110,13 +113,14 @@ export default function BlogClientView() {
                 key={cat}
                 type="button"
                 onClick={() => setSelectedCategory(cat)}
+                aria-pressed={selectedCategory === cat}
                 className={`text-xs uppercase tracking-wider font-mono px-3.5 py-1.5 rounded-xs transition-colors ${
                   selectedCategory === cat
                     ? 'bg-[#141715] text-[#FBF9F5]'
                     : 'bg-[#EDE7DA] text-[#59564F] hover:bg-[#DDD5C4]'
                 }`}
               >
-                {cat === 'all' ? 'All Articles (12)' : cat}
+                {cat === 'all' ? `All Articles (${posts.length})` : cat}
               </button>
             ))}
           </div>
@@ -125,6 +129,7 @@ export default function BlogClientView() {
           <div className="relative w-full md:w-64">
             <input
               type="text"
+              aria-label="Search journal articles"
               placeholder="Search topics, yarns, specs..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -134,7 +139,7 @@ export default function BlogClientView() {
           </div>
         </div>
 
-        {/* 12 Articles Grid */}
+        {/* Articles Grid */}
         <div className="pt-12">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             {filteredBlogs.map((post) => (
@@ -146,7 +151,7 @@ export default function BlogClientView() {
                   <div className="relative aspect-[16/10] overflow-hidden bg-[#EDE7DA]">
                     <img
                       src={post.image}
-                      alt={post.title}
+                      alt={post.imageAlt ?? post.title}
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
                       loading="lazy"
                     />
